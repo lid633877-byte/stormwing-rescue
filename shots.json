@@ -1,0 +1,6 @@
+[
+  { "name": "1-coast.jpg", "query": "?shot=coast" },
+  { "name": "2-storm.jpg", "query": "?shot=storm" },
+  { "name": "3-drop.jpg", "query": "?shot=drop" },
+  { "name": "4-debrief.jpg", "query": "?shot=debrief" }
+]
