@@ -93,7 +93,7 @@ export function stepFlight(G, input, dt) {
   }
 
   // ground contact: landing evaluator vs crash
-  if (p.y <= 2.2 && prevY > 2.2 || p.y <= 0) {
+  if (!p.grounded && ((p.y <= 2.2 && prevY > 2.2) || p.y <= 0)) {
     p.y = Math.max(0, p.y);
     const r = G.runway;
     const onRunway = r && Math.abs(p.x - r.x) <= r.w / 2 + 6 && p.z >= r.z0 - 10 && p.z <= r.z1;

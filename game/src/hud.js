@@ -78,17 +78,23 @@ export function drawHUD(ctx, G, minimal = false) {
   ctx.fillStyle = '#cfe9f7'; ctx.font = `700 17px ${FONT}`;
   ctx.fillText(`PAR ${G.mission.par}s · ${G.aircraft.name}`, 1236, 118);
 
+  // score + combo chip under the heading tape
+  panel(ctx, 522, 132, 236, 44, 'rgba(10,22,38,0.78)', G.combo > 1 ? '#ffb020' : 'rgba(120,200,240,0.35)');
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff'; ctx.font = `900 24px ${FONT}`;
+  ctx.fillText(G.combo > 1 ? `SCORE ${G.score} · x${G.combo}` : `SCORE ${G.score}`, 640, 162);
+
   // warning banner
   if (G.warning && G.time < G.warningUntil) {
     ctx.fillStyle = 'rgba(160,30,20,0.88)';
-    ctx.beginPath(); ctx.roundRect(440, 140, 400, 54, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(440, 186, 400, 54, 12); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(`⚠ ${G.warning}`, 640, 177);
+    ctx.fillText(`⚠ ${G.warning}`, 640, 223);
   } else if (G.banner && G.time < G.bannerUntil) {
     ctx.fillStyle = 'rgba(12,60,40,0.88)';
-    ctx.beginPath(); ctx.roundRect(390, 140, 500, 54, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(390, 186, 500, 54, 12); ctx.fill();
     ctx.fillStyle = '#d8ffe9'; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(G.banner, 640, 177);
+    ctx.fillText(G.banner, 640, 223);
   }
 
   }
@@ -234,12 +240,13 @@ export function drawHangar(ctx, G) {
     const x = 44 + i * 404, y = 570, w = 384, h = 92;
     const rank = G.save.upgrades[u.id];
     panel(ctx, x, y, w, h);
-    ctx.fillStyle = '#fff'; ctx.font = `900 21px ${FONT}`;
-    ctx.fillText(`${u.icon} ${u.name}`, x + 20, y + 34);
-    ctx.fillStyle = '#ffb020'; ctx.font = `900 22px ${FONT}`;
-    ctx.fillText('●'.repeat(rank) + '○'.repeat(3 - rank), x + 20, y + 66);
-    ctx.fillStyle = '#cfe9f7'; ctx.font = `600 16px ${FONT}`;
-    ctx.fillText(u.desc, x + 92, y + 66);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff'; ctx.font = `900 20px ${FONT}`;
+    ctx.fillText(`${u.icon} ${u.name}`, x + 20, y + 32);
+    ctx.fillStyle = '#cfe9f7'; ctx.font = `600 15px ${FONT}`;
+    ctx.fillText(u.desc, x + 20, y + 58);
+    ctx.fillStyle = '#ffb020'; ctx.font = `900 20px ${FONT}`;
+    ctx.fillText('●'.repeat(rank) + '○'.repeat(3 - rank), x + 20, y + 82);
     if (rank < 3) button(G, ctx, x + w - 128, y + 20, 110, 52, `${u.costs[rank]} cr`, `upgrade:${u.id}`, { size: 20, disabled: G.save.credits < u.costs[rank] });
     else { ctx.fillStyle = '#2ee6a8'; ctx.font = `900 19px ${FONT}`; ctx.textAlign = 'right'; ctx.fillText('MAXED', x + w - 20, y + 52); ctx.textAlign = 'left'; }
   });
@@ -290,7 +297,7 @@ export function drawDebrief(ctx, G) {
   ctx.fillText(`Time ${Math.round(G.elapsed + G.timePenalty)}s (par ${G.mission.par}s) · Hull ${Math.max(0, Math.round(G.plane.hull))}% · Misses ${G.missed}`, 92, 496);
   if (d.success) {
     ctx.fillStyle = '#ffd98a'; ctx.font = `900 30px ${FONT}`;
-    ctx.fillText(`+${d.credits} CREDITS`, 92, 538);
+    ctx.fillText(`+${d.credits} CREDITS · SCORE ${d.score ?? G.score}`, 92, 538);
   } else {
     ctx.fillStyle = '#ffb3a7'; ctx.font = `700 21px ${FONT}`;
     ctx.fillText(d.reason, 92, 538);

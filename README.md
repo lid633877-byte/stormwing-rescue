@@ -5,7 +5,7 @@
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/lid633877-byte/stormwing-rescue/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
 **12 missions · 3 aircraft · 3 storm regions · 9 upgrade levels · 12 achievements ·
-dynamic storm fronts, crosswind gusts, hull/fuel/cargo damage and a flight-recorder debrief.**
+dynamic storm fronts, crosswind gusts, score/combo chains, hull/fuel/cargo damage and a flight-recorder debrief.**
 
 You fly relief through worsening weather: thread amber rings past the lighthouse,
 run courier checkpoints to the harbor strip, parachute supplies into the drop zone,
@@ -22,6 +22,8 @@ Peregrine, mission 8 for the twin-prop Albatross.
   that physically push the aircraft; overspeed stresses the airframe, low hull smokes
 - Landing evaluator: runway footprint, alignment gates, descent rate and touchdown
   speed decide soft / hard / ditched / crash
+- Score and combo chains: clean rings multiply, deliveries and soft touchdowns pay bonuses, a missed gate breaks the chain — with confetti bursts and score popups
+- Beacon pillar and distance tag on the next ring, wingtip contrails, landing gear on final, anti-collision strobe, coast road with traffic, wind turbines, farmhouses and redstone spires
 - Flight recorder samples every second and draws your route trace in the debrief
 - Campaign progress, credits, medals, upgrades and achievements persist in localStorage
 - All art drawn in code on canvas, procedural WebAudio engine/wind/chimes, zero network

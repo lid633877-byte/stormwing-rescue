@@ -61,20 +61,62 @@ function drawTerrain(ctx, G, region) {
       if (!a || !b || !c || !d) continue;
       poly(ctx, [a, b, c, d], groundColor(region, G.mission.region, (x1 + x2) / 2, segZ));
     }
-    // seeded detail: trees / rocks / snow lumps / rooftops in this strip
-    if (dists[i] < 1200) {
-      for (let k = 0; k < 7; k++) {
+    // seeded detail: tree clusters, farmhouses, turbines, rock spires, pines
+    if (dists[i] < 1500) {
+      for (let k = 0; k < 11; k++) {
         const hx = hash(segZ * 3 + k, k * 7), hz = hash(k * 13, segZ);
-        const wx = -520 + hx * 1040, wz = z1 + hz * (z2 - z1);
+        const wx = -560 + hx * 1120, wz = z1 + hz * (z2 - z1);
         if (G.mission.region === 'coast' && wx < -150) continue;
-        if (Math.abs(wx) < 45) continue; // keep the corridor readable
+        if (G.mission.region === 'frost' && wx < -210) continue;
+        if (Math.abs(wx) < 52) continue; // keep the corridor readable
         const p = project(G, wx, 0, wz);
         if (!p) continue;
-        const sz = Math.max(1.5, 9 * p.s);
-        ctx.fillStyle = G.mission.region === 'frost' ? '#8fb0cc' : G.mission.region === 'canyon' ? '#7c3f22' : '#175c38';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - sz * 1.7); ctx.lineTo(p.x - sz * 0.55, p.y); ctx.lineTo(p.x + sz * 0.55, p.y);
-        ctx.closePath(); ctx.fill();
+        const sz = Math.max(1.6, 11 * p.s), kind = hash(k, segZ * 5);
+        if (G.mission.region === 'canyon' && kind > 0.72) {
+          // redstone spire with a lit face and a shadow face
+          poly(ctx, [{ x: p.x - sz * 0.9, y: p.y }, { x: p.x, y: p.y - sz * 3.4 }, { x: p.x + sz * 0.25, y: p.y }], '#a8552f');
+          poly(ctx, [{ x: p.x, y: p.y - sz * 3.4 }, { x: p.x + sz * 0.95, y: p.y }, { x: p.x + sz * 0.25, y: p.y }], '#7c3a20');
+        } else if (kind > 0.86 && dists[i] < 900) {
+          // farmhouse / outpost cabin: walls, roof, lit window
+          ctx.fillStyle = G.mission.region === 'frost' ? '#dfe9f2' : '#f3e7cf';
+          ctx.fillRect(p.x - sz * 1.1, p.y - sz * 1.15, sz * 2.2, sz * 1.15);
+          poly(ctx, [{ x: p.x - sz * 1.35, y: p.y - sz * 1.1 }, { x: p.x, y: p.y - sz * 2.0 }, { x: p.x + sz * 1.35, y: p.y - sz * 1.1 }],
+            G.mission.region === 'frost' ? '#5d7d9c' : '#b84a2e');
+          ctx.fillStyle = '#ffd98a'; ctx.fillRect(p.x - sz * 0.28, p.y - sz * 0.85, sz * 0.56, sz * 0.5);
+        } else if (G.mission.region === 'coast' && kind > 0.78 && wx > 240 && dists[i] < 1100) {
+          // wind turbine on the headland, blades turning
+          ctx.strokeStyle = '#eef4f6'; ctx.lineWidth = Math.max(1.4, sz * 0.22);
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - sz * 3.6); ctx.stroke();
+          const a0 = G.time * 1.7 + k;
+          for (let b = 0; b < 3; b++) {
+            const a = a0 + (b * Math.PI * 2) / 3;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y - sz * 3.6);
+            ctx.lineTo(p.x + Math.cos(a) * sz * 1.7, p.y - sz * 3.6 + Math.sin(a) * sz * 1.7); ctx.stroke();
+          }
+        } else {
+          // tree / pine cluster with a soft shadow
+          ctx.fillStyle = 'rgba(10,30,25,0.20)';
+          ctx.beginPath(); ctx.ellipse(p.x + sz * 0.5, p.y, sz * 0.9, sz * 0.22, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = G.mission.region === 'frost' ? '#3d6a8a' : G.mission.region === 'canyon' ? '#6d7a35' : '#175c38';
+          for (const [ox, sc] of [[0, 1], [-0.62, 0.66], [0.62, 0.74]]) {
+            ctx.beginPath();
+            ctx.moveTo(p.x + ox * sz, p.y - sz * 2.0 * sc);
+            ctx.lineTo(p.x + ox * sz - sz * 0.52 * sc, p.y);
+            ctx.lineTo(p.x + ox * sz + sz * 0.52 * sc, p.y);
+            ctx.closePath(); ctx.fill();
+          }
+          if (G.mission.region === 'frost') { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y - sz * 1.92, sz * 0.2, 0, 7); ctx.fill(); }
+        }
+      }
+      // water sparkle + shoreline foam
+      if (G.mission.region !== 'canyon') {
+        for (let k = 0; k < 5; k++) {
+          const wx = -620 + hash(segZ + k, 21) * 330, wz = z1 + hash(k, segZ + 4) * (z2 - z1);
+          const p = project(G, wx, 0, wz);
+          if (!p) continue;
+          ctx.strokeStyle = 'rgba(220,248,255,0.5)'; ctx.lineWidth = Math.max(1, 1.8 * p.s);
+          ctx.beginPath(); ctx.moveTo(p.x - 14 * p.s, p.y); ctx.lineTo(p.x + 14 * p.s, p.y); ctx.stroke();
+        }
       }
     }
     // fog wash on far strips
@@ -84,6 +126,25 @@ function drawTerrain(ctx, G, region) {
         ctx.fillStyle = region.fog + Math.min(0.5, (dists[i] - 700) / 3400 + G.weatherNow * 0.16) + ')';
         ctx.fillRect(0, p.y - 2, VIEW.W, VIEW.H - p.y + 2);
       }
+    }
+  }
+}
+
+function drawRoad(ctx, G) {
+  // a coast road with tiny cars / a canyon track: scale cue that reads at thumbnail size
+  const roadX = G.mission.region === 'canyon' ? 190 : G.mission.region === 'frost' ? 150 : -96;
+  for (let d = 0; d < 1700; d += 120) {
+    const z1 = G.plane.z - 20 + d, z2 = z1 + 120;
+    const a = project(G, roadX - 7, 0, z2), b = project(G, roadX + 7, 0, z2);
+    const c = project(G, roadX + 7, 0, z1), e = project(G, roadX - 7, 0, z1);
+    if (!a || !b || !c || !e) continue;
+    poly(ctx, [a, b, c, e], G.mission.region === 'frost' ? '#8aa4ba' : '#4a4f55');
+    const m1 = project(G, roadX - 0.7, 0, z2), m2 = project(G, roadX + 0.7, 0, z2);
+    const m3 = project(G, roadX + 0.7, 0, z1 + 55), m4 = project(G, roadX - 0.7, 0, z1 + 55);
+    if (m1 && m2 && m3 && m4) poly(ctx, [m1, m2, m3, m4], 'rgba(255,240,190,0.85)');
+    if (hash(Math.floor(z1 / 120), 8) > 0.62) {
+      const car = project(G, roadX + (hash(d, 3) > 0.5 ? 3.4 : -3.4), 0, z1 + 60);
+      if (car) { ctx.fillStyle = ['#e23b2e', '#ffffff', '#ffb020'][Math.floor(hash(d, 6) * 3)]; ctx.fillRect(car.x - 4 * car.s, car.y - 3.4 * car.s, 8 * car.s, 3.4 * car.s); }
     }
   }
 }
@@ -254,7 +315,7 @@ function drawObjectives(ctx, G) {
         const p = project(G, dz.x + Math.cos(t) * rad, 0, dz.z + Math.sin(t) * rad);
         if (p) pts.push(p);
       }
-      if (pts.length > 8) poly(ctx, pts, col);
+      if (pts.length > 8) { poly(ctx, pts, col); ctx.strokeStyle = 'rgba(255,150,20,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.stroke(); }
     }
     const top = project(G, dz.x, 240, dz.z), bot = project(G, dz.x, 0, dz.z);
     if (top && bot) {
@@ -298,13 +359,35 @@ function drawObjectives(ctx, G) {
     }
     ctx.restore();
   }
-  // guidance line to next objective
-  const next = G.objectives[G.objIndex];
+  // guidance: beacon pillar, dashed line and a distance tag on the next objective
+  const dropTarget = G.dropzone && !G.dropzone.done && G.screen === 'flying'
+    ? { x: G.dropzone.x, y: 60, z: G.dropzone.z, r: G.dropzone.r, drop: true } : null;
+  const next = dropTarget || G.objectives[G.objIndex];
   if (next && G.screen === 'flying') {
     const p = project(G, next.x, next.y, next.z);
+    const ground = project(G, next.x, 0, next.z);
+    if (p && ground && p.dz < 1600) {
+      const g = ctx.createLinearGradient(0, p.y, 0, ground.y);
+      g.addColorStop(0, 'rgba(255,176,32,0.34)'); g.addColorStop(1, 'rgba(255,176,32,0)');
+      ctx.fillStyle = g;
+      const bw = Math.max(3, 13 * p.s);
+      ctx.fillRect(p.x - bw / 2, p.y, bw, ground.y - p.y);
+    }
     if (p) {
       ctx.save(); ctx.setLineDash([3, 11]); ctx.strokeStyle = 'rgba(255,200,90,0.5)'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(VIEW.W / 2, 470); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.restore();
+      const dist = Math.max(0, Math.round(next.z - G.plane.z));
+      const label = `${next.drop ? 'DROP ZONE' : next.finish ? 'FINISH' : 'NEXT RING'} · ${dist} m`;
+      ctx.font = '900 19px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 26;
+      const lx = Math.max(12, Math.min(VIEW.W - tw - 12, p.x + next.r * p.s + 16));
+      const ly = Math.max(196, Math.min(500, p.y - 17));
+      ctx.fillStyle = 'rgba(20,14,2,0.82)';
+      ctx.beginPath(); ctx.roundRect(lx, ly, tw, 34, 9); ctx.fill();
+      ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#ffd98a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx + tw / 2, ly + 18);
+      ctx.textBaseline = 'alphabetic';
     }
   }
 }
@@ -365,6 +448,18 @@ export function drawAircraft(ctx, G, cx = 640, cy = 512, scale = 1) {
     ctx.fillStyle = `rgba(10,25,35,${Math.max(0.05, 0.34 - G.plane.y / 1400)})`;
     ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 120 * sh.s * 1.6, 16 * sh.s, 0, 0, 7); ctx.fill();
   }
+  // wingtip contrails streaming toward the camera (speed you can see)
+  if (G.screen === 'flying' && !G.plane.grounded) {
+    for (const s of [-1, 1]) {
+      const tipX = cx + s * 196 * scale * ac.span * Math.cos(bank * 0.82);
+      const tipY = cy + bob + 30 * scale + s * Math.sin(bank * 0.82) * 150 * scale;
+      const grad = ctx.createLinearGradient(tipX, tipY, tipX + s * 60, tipY + 190);
+      grad.addColorStop(0, 'rgba(255,255,255,0.55)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = grad; ctx.lineWidth = 7 * scale; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(tipX + s * 26, tipY + 95, tipX + s * 58, tipY + 196); ctx.stroke();
+    }
+  }
   ctx.save();
   ctx.translate(cx, cy + bob);
   ctx.rotate(bank * 0.82);
@@ -424,6 +519,33 @@ export function drawAircraft(ctx, G, cx = 640, cy = 512, scale = 1) {
   } else {
     propAt(0, -90, 38);
   }
+  // panel lines, rivets and registration on the rear fuselage
+  ctx.strokeStyle = 'rgba(30,45,65,0.35)'; ctx.lineWidth = 1.8;
+  for (const yy of [-6, 14, 52, 74]) { ctx.beginPath(); ctx.moveTo(-34 + Math.abs(yy) * 0.12, yy); ctx.lineTo(34 - Math.abs(yy) * 0.12, yy); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(30,45,65,0.55)';
+  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-27 + i * 9, 57, 1.7, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(20,35,55,0.72)'; ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(ac.id === 'albatross' ? 'SW-03' : ac.id === 'peregrine' ? 'SW-02' : 'SW-01', 0, 62);
+  // landing gear down when low / on final, with wheel fairings
+  if (G.plane.y < 130 || G.plane.grounded) {
+    for (const s of [-1, 1]) {
+      ctx.strokeStyle = '#33414f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s * 26, 34); ctx.lineTo(s * 40, 76); ctx.stroke();
+      ctx.fillStyle = '#1c2733'; ctx.beginPath(); ctx.ellipse(s * 42, 84, 10, 15, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#cfd8dc'; ctx.beginPath(); ctx.arc(s * 42, 84, 4.5, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = '#33414f'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, -52); ctx.lineTo(0, -26); ctx.stroke();
+    ctx.fillStyle = '#1c2733'; ctx.beginPath(); ctx.ellipse(0, -18, 7, 11, 0, 0, 7); ctx.fill();
+  }
+  // anti-collision strobe on the fin (double blink)
+  const strobe = (G.time % 1.1) < 0.07 || ((G.time + 0.18) % 1.1) < 0.07;
+  if (strobe) {
+    const g = ctx.createRadialGradient(0, 30, 1, 0, 30, 34);
+    g.addColorStop(0, 'rgba(255,70,50,0.9)'); g.addColorStop(1, 'rgba(255,70,50,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 30, 34, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#ff4632'; ctx.beginPath(); ctx.arc(0, 30, 4.5, 0, 7); ctx.fill();
   // damage scars + smoke source marker
   if (G.plane.hull < G.plane.hullMax * 0.75) {
     ctx.fillStyle = 'rgba(35,30,28,0.65)';
@@ -449,12 +571,14 @@ export function drawScene(ctx, G) {
   ctx.translate(VIEW.W / 2, VIEW.H / 2); ctx.rotate(-roll); ctx.translate(-VIEW.W / 2, -VIEW.H / 2);
   drawSky(ctx, G, region);
   drawTerrain(ctx, G, region);
+  drawRoad(ctx, G);
   drawLandmarks(ctx, G, region);
   drawRunway(ctx, G);
   drawObjectives(ctx, G);
   drawPackages(ctx, G);
   ctx.restore();
-  drawAircraft(ctx, G, 640, 496, 1.24);
+  drawAircraft(ctx, G, G.screen === 'debrief' ? 930 : 640, G.screen === 'debrief' ? 430 : 474, G.screen === 'debrief' ? 0.92 : 1.07);
+  drawJuice(ctx, G);
   drawWeather(ctx, G);
   // storm vignette
   if (G.weatherNow > 0.55) {
@@ -462,4 +586,33 @@ export function drawScene(ctx, G) {
     v.addColorStop(0, 'rgba(10,16,30,0)'); v.addColorStop(1, `rgba(10,16,30,${(G.weatherNow - 0.55) * 0.75})`);
     ctx.fillStyle = v; ctx.fillRect(0, 0, VIEW.W, VIEW.H);
   }
+}
+
+// Score popups and confetti bursts: the game-feel layer (medium tier on rings,
+// large tier reserved for deliveries and soft touchdowns via award()).
+function drawJuice(ctx, G) {
+  for (const b of G.bursts || []) {
+    const t = G.time - b.born;
+    if (t < 0 || t > 0.95) continue;
+    const x = b.x + b.vx * t, y = b.y + b.vy * t + 210 * t * t;
+    ctx.globalAlpha = Math.max(0, 1 - t / 0.95);
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(x, y, b.r * (1 - t * 0.4), 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const p of G.popups || []) {
+    const t = G.time - p.born;
+    if (t < 0 || t > 1.7) continue;
+    const pop = t < 0.16 ? 0.7 + (t / 0.16) * 0.42 : 1.12 - Math.min(0.12, (t - 0.16) * 0.2);
+    ctx.save();
+    ctx.translate(p.x, p.y - t * 46);
+    ctx.scale(pop, pop);
+    ctx.globalAlpha = t > 1.25 ? Math.max(0, 1 - (t - 1.25) / 0.45) : 1;
+    ctx.font = '900 37px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(8,20,38,0.85)';
+    ctx.strokeText(p.text, 0, 0);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 }

@@ -21,6 +21,7 @@ const G = {
   objIndex: 0, passed: 0, missed: 0, elapsed: 0, timePenalty: 0,
   weatherNow: 0.15, windNow: 2, packages: [], particles: [], recorder: [], recordTimer: 0,
   dropCooldown: 0, cargo: 100, banner: null, bannerUntil: 0, warning: null, warningUntil: 0,
+  score: 0, combo: 0, bestCombo: 0, popups: [], bursts: [],
   over: false, stopped: false, landedOnRunway: false, debrief: null, flags: {},
   settings: { reducedMotion: false },
   aircraft: AIRCRAFT[0], upgrades: { engine: 0, airframe: 0, stabilizer: 0 },
@@ -51,6 +52,7 @@ function startMission(idx, opts = {}) {
   G.objIndex = 0; G.passed = 0; G.missed = 0; G.elapsed = 0; G.timePenalty = 0;
   G.packages = []; G.particles = []; G.recorder = []; G.recordTimer = 0;
   G.dropCooldown = 0; G.cargo = 100; G.over = false; G.stopped = false;
+  G.score = 0; G.combo = 0; G.bestCombo = 0; G.popups = []; G.bursts = [];
   G.landedOnRunway = false; G.debrief = null; G.flags = {};
   G.fuelWarned = G.stallWarned = G.stressWarned = false;
   G.banner = null; G.warning = null;
@@ -114,7 +116,7 @@ function finishMission(success, reason = '') {
   }
   const unlockedNow = AIRCRAFT.findIndex((_, i) => !unlockedBefore[i] && aircraftUnlocked(G.save, i));
   G.debrief = {
-    success, reason, grade, medals, credits, newAchievements,
+    success, reason, grade, medals, credits, newAchievements, score: G.score, bestCombo: G.bestCombo,
     unlocked: unlockedNow >= 0 ? AIRCRAFT[unlockedNow].name : null,
   };
   G.screen = 'debrief';
@@ -122,23 +124,46 @@ function finishMission(success, reason = '') {
   status.textContent = success ? `Mission complete. Grade ${grade}.` : `Mission failed. ${reason}`;
 }
 
+function popup(text, color = '#ffd98a', x = 640, y = 300) {
+  G.popups.push({ text, color, x, y, born: G.time });
+}
+function burst(x = 640, y = 330, n = 26) {
+  const colors = ['#ffb020', '#2ee6a8', '#7df0ff', '#ffffff', '#ff7a1a'];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, v = 90 + Math.random() * 190;
+    G.bursts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, born: G.time, color: colors[i % colors.length], r: 3 + Math.random() * 4 });
+  }
+}
+function award(points, label, color) {
+  G.score += points;
+  popup(`+${points}  ${label}`, color);
+  burst();
+}
+
 function handleEvents(events) {
   for (const e of events) {
-    if (e === 'gate') { sfx.ring(); banner(`RING ${G.passed} — CLEAN THROUGH!`); }
+    if (e === 'gate') {
+      sfx.ring();
+      G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
+      award(100 * G.combo, G.combo > 1 ? `RING COMBO x${G.combo}` : 'CLEAN RING', '#ffd98a');
+      banner(`RING ${G.passed} — CLEAN THROUGH!`);
+    }
     else if (e === 'finish-gate') {
       sfx.ring();
+      G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
+      award(150 * G.combo, 'FINISH GATE', '#2ee6a8');
       if (G.mission.type === 'drop' && !G.dropzone.done) finishMission(false, 'You exited without delivering the supplies.');
       else finishMission(true);
     }
     else if (e === 'gate-missed') {
-      sfx.miss(); warn('GATE MISSED  +6s');
+      sfx.miss(); G.combo = 0; popup('COMBO LOST', '#ff8a7a', 640, 300); warn('GATE MISSED  +6s');
       const last = G.objectives[G.objectives.length - 1];
       if (last?.finish && G.objIndex >= G.objectives.length) finishMission(false, 'You missed the finish gate.');
     }
     else if (e === 'dropped') { sfx.drop(); banner('SUPPLIES AWAY!'); }
-    else if (e === 'delivered') { sfx.delivered(); G.flags.delivered = true; banner('✓ SUPPLY DELIVERED — EXIT THROUGH THE RING', 3.2); }
+    else if (e === 'delivered') { sfx.delivered(); G.flags.delivered = true; G.combo++; award(300, 'SUPPLY DELIVERED', '#2ee6a8'); banner('✓ SUPPLY DELIVERED — EXIT THROUGH THE RING', 3.2); }
     else if (e === 'drop-missed') { sfx.miss(); warn('DROP MISSED THE ZONE — TRY AGAIN'); }
-    else if (e === 'touchdown-soft') { sfx.touchdown(); G.flags.soft = true; G.landedOnRunway = true; banner('🛬 SOFT TOUCHDOWN!'); }
+    else if (e === 'touchdown-soft') { sfx.touchdown(); G.flags.soft = true; G.landedOnRunway = true; award(200, 'SOFT TOUCHDOWN', '#7df0ff'); banner('🛬 SOFT TOUCHDOWN!'); }
     else if (e === 'touchdown') { sfx.touchdown(); G.landedOnRunway = true; banner('🛬 TOUCHDOWN — BRAKE WITH SPACE'); }
     else if (e === 'hard-landing') { sfx.crash(); G.landedOnRunway = true; warn('HARD LANDING — HULL DAMAGED'); }
     else if (e === 'ditched') { warn('DITCHED OFF THE RUNWAY'); }
@@ -243,24 +268,38 @@ function showcase(name) {
     startMission(0, { frozen: true });
     const next = G.objectives[3];
     G.passed = 3; G.objIndex = 3;
-    Object.assign(G.plane, { x: next.x - 26, y: next.y + 12, z: next.z - 520, bank: 14, speed: 73, throttle: 0.74, fuel: 82, heading: 14 });
+    Object.assign(G.plane, { x: next.x - 20, y: next.y + 8, z: next.z - 330, bank: 17, pitch: 4, vsi: 5.2, speed: 74, throttle: 0.78, fuel: 82, heading: 12 });
     G.elapsed = 34; G.weatherNow = 0.16; G.windNow = 2.4;
+    G.score = 600; G.combo = 3; G.bestCombo = 3;
+    popup('+300  RING COMBO x3', '#ffd98a', 640, 252); burst(640, 318, 30);
   } else if (name === 'storm') {
     startMission(11, { frozen: true });
     G.passed = 2; G.objIndex = 2;
     G.objectives.forEach((o) => { o.done = true; });
-    Object.assign(G.plane, { x: -16, y: 96, z: G.runway.z0 - 640, bank: -9, speed: 58, throttle: 0.52, fuel: 54, heading: -4 });
+    Object.assign(G.plane, { x: -44, y: 62, z: G.runway.z0 - 400, bank: -8, pitch: -3, vsi: -4.6, speed: 55, throttle: 0.5, fuel: 54, heading: -4 });
+    G.score = 1250; G.combo = 2;
     G.plane.hull = Math.round(G.plane.hullMax * 0.68);
     G.elapsed = 58; G.weatherNow = 0.95; G.windNow = 11.5;
     warn('CROSSWIND', 999);
     for (let i = 0; i < 9; i++) G.particles.push({ x: G.plane.x + 6 + i * 3, y: G.plane.y + 3 + i * 1.6, z: G.plane.z - 8 - i * 17, size: 8 + i * 2.4, life: 0.95 - i * 0.09 });
   } else if (name === 'drop') {
     startMission(6, { frozen: true, aircraft: 2 });
-    G.dropzone.done = true; G.flags.delivered = true;
-    Object.assign(G.plane, { x: -30, y: 268, z: G.mission.length - 1150, bank: 11, speed: 71, throttle: 0.7, fuel: 76, heading: 8 });
-    G.packages.push({ x: G.plane.x - 78, y: G.plane.y - 98, z: G.plane.z + 270, vy: 12, vz: 20 });
-    G.elapsed = 71; G.weatherNow = 0.42; G.windNow = 5.6;
-    banner('✓ SUPPLY DELIVERED', 999);
+    const dz = G.dropzone;
+    Object.assign(G.plane, { x: dz.x - 96, y: 238, z: dz.z - 540, bank: 10, pitch: 2, vsi: 2.4, speed: 69, throttle: 0.72, fuel: 76, heading: 6 });
+    G.packages.push({ x: dz.x - 18, y: 128, z: dz.z - 150, vy: 14, vz: 22 });
+    G.packages.push({ x: dz.x + 34, y: 196, z: dz.z - 330, vy: 9, vz: 30 });
+    G.elapsed = 64; G.weatherNow = 0.42; G.windNow = 5.6;
+    G.score = 900; G.combo = 2;
+    banner('📦 SUPPLIES AWAY!', 999);
+  } else if (name === 'hangar') {
+    G.save.credits = 740; G.save.aircraft = 2;
+    G.save.completed = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true };
+    G.save.medals = { 0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 3, 6: 2, 7: 2 };
+    G.save.bestTimes = { 0: 64, 1: 81, 2: 74, 3: 61, 4: 83, 5: 88, 6: 79, 7: 71 };
+    G.save.upgrades = { engine: 2, airframe: 1, stabilizer: 2 };
+    G.save.achievements = { first: 1, rings: 1, delivery: 1, soft: 1, coast: 1, canyon: 1, clean: 1, ahead: 1 };
+    startMission(8, { frozen: true, aircraft: 2 });
+    G.screen = 'hangar';
   } else if (name === 'debrief') {
     startMission(3, { frozen: true });
     G.passed = 2; G.objIndex = 2;
@@ -318,6 +357,7 @@ window.__storm = {
     speed: Math.round(G.plane.speed), hull: Math.round(G.plane.hull), fuel: Math.round(G.plane.fuel),
     elapsed: Math.round(G.elapsed), over: G.over,
     debrief: G.debrief ? { success: G.debrief.success, grade: G.debrief.grade, credits: G.debrief.credits } : null,
+    score: G.score, combo: G.combo,
     credits: G.save.credits, completed: Object.keys(G.save.completed).length,
   }),
   step: (input, dt = 1 / 30) => { handleEvents(stepFlight(G, input, dt)); G.time += dt; },

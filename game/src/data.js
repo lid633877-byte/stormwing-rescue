@@ -63,9 +63,9 @@ export const MISSIONS = [
 ];
 
 export const UPGRADES = [
-  { id: 'engine', name: 'ENGINE TUNING', icon: '⚙', desc: '+8% thrust & top speed per rank', costs: [120, 220, 360] },
-  { id: 'airframe', name: 'REINFORCED AIRFRAME', icon: '🛡', desc: '+20 hull per rank', costs: [120, 220, 360] },
-  { id: 'stabilizer', name: 'GUST STABILIZER', icon: '🧭', desc: 'Crosswinds push 25% less per rank', costs: [120, 220, 360] },
+  { id: 'engine', name: 'ENGINE TUNING', icon: '⚙', desc: '+8% thrust / speed', costs: [120, 220, 360] },
+  { id: 'airframe', name: 'AIRFRAME PLATING', icon: '🛡', desc: '+20 hull', costs: [120, 220, 360] },
+  { id: 'stabilizer', name: 'GUST STABILIZER', icon: '🧭', desc: 'Crosswind push -25%', costs: [120, 220, 360] },
 ];
 
 export const ACHIEVEMENTS = [
