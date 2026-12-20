@@ -43,6 +43,8 @@ function startMission(idx, opts = {}) {
   const layout = layoutMission(idx);
   G.mission = layout.mission;
   G.objectives = layout.objectives;
+  G.bonus = layout.bonus; G.thermals = layout.thermals; G.rescue = layout.rescue;
+  G.inThermal = false; G.lowPassCd = 0; G.shake = 0;
   G.runway = layout.runway;
   G.dropzone = layout.dropzone;
   G.aircraft = AIRCRAFT[opts.aircraft ?? G.save.aircraft];
@@ -160,6 +162,9 @@ function handleEvents(events) {
       const last = G.objectives[G.objectives.length - 1];
       if (last?.finish && G.objIndex >= G.objectives.length) finishMission(false, 'You missed the finish gate.');
     }
+    else if (e === 'bonus-ring') { sfx.ring(); G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); award(250, 'GOLDEN SHORTCUT!', '#ffe14d'); banner('★ GOLDEN SHORTCUT — RISK PAID OFF!'); G.shake = Math.max(G.shake, 0.35); }
+    else if (e === 'thermal') { award(80, 'THERMAL LIFT', '#aef3ff'); banner('🌀 THERMAL LIFT — FREE ALTITUDE!'); }
+    else if (e === 'low-pass') { award(150, 'LOW PASS!', '#ffb3e2'); banner('⚡ LOW PASS — SKIMMING THE DECK!'); G.shake = Math.max(G.shake, 0.3); }
     else if (e === 'dropped') { sfx.drop(); banner('SUPPLIES AWAY!'); }
     else if (e === 'delivered') { sfx.delivered(); G.flags.delivered = true; G.combo++; award(300, 'SUPPLY DELIVERED', '#2ee6a8'); banner('✓ SUPPLY DELIVERED — EXIT THROUGH THE RING', 3.2); }
     else if (e === 'drop-missed') { sfx.miss(); warn('DROP MISSED THE ZONE — TRY AGAIN'); }
@@ -271,7 +276,7 @@ function showcase(name) {
     Object.assign(G.plane, { x: next.x - 20, y: next.y + 8, z: next.z - 330, bank: 17, pitch: 4, vsi: 5.2, speed: 74, throttle: 0.78, fuel: 82, heading: 12 });
     G.elapsed = 34; G.weatherNow = 0.16; G.windNow = 2.4;
     G.score = 600; G.combo = 3; G.bestCombo = 3;
-    popup('+300  RING COMBO x3', '#ffd98a', 640, 252); burst(640, 318, 30);
+    popup('+300  RING COMBO x3', '#ffd98a', 640, 292); burst(640, 348, 30);
   } else if (name === 'storm') {
     startMission(11, { frozen: true });
     G.passed = 2; G.objIndex = 2;
@@ -357,7 +362,7 @@ window.__storm = {
     speed: Math.round(G.plane.speed), hull: Math.round(G.plane.hull), fuel: Math.round(G.plane.fuel),
     elapsed: Math.round(G.elapsed), over: G.over,
     debrief: G.debrief ? { success: G.debrief.success, grade: G.debrief.grade, credits: G.debrief.credits } : null,
-    score: G.score, combo: G.combo,
+    score: G.score, combo: G.combo, bonus: (G.bonus||[]).filter(b=>b.done).length, thermals: (G.thermals||[]).filter(t=>t.used).length,
     credits: G.save.credits, completed: Object.keys(G.save.completed).length,
   }),
   step: (input, dt = 1 / 30) => { handleEvents(stepFlight(G, input, dt)); G.time += dt; },

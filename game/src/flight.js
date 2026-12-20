@@ -92,6 +92,29 @@ export function stepFlight(G, input, dt) {
     G.objIndex++;
   }
 
+  // golden shortcut rings: optional risk line, judged on crossing, no miss penalty
+  for (const b of G.bonus || []) {
+    if (!b.done && !b.missed && prevZ < b.z && p.z >= b.z) {
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r) { b.done = true; events.push('bonus-ring'); }
+      else b.missed = true;
+    }
+  }
+  // thermal columns: real lift you can ride to save fuel and altitude
+  G.inThermal = false;
+  for (const t of G.thermals || []) {
+    if (Math.hypot(p.x - t.x, p.z - t.z) < t.r && p.y < 400 && !p.grounded) {
+      G.inThermal = true;
+      p.y = Math.min(620, p.y + 10.5 * dt);
+      p.vsi += 10.5;
+      if (!t.used) { t.used = true; events.push('thermal'); }
+    }
+  }
+  // low pass: skim the deck fast for bonus points (risk = terrain)
+  G.lowPassCd = Math.max(0, (G.lowPassCd || 0) - dt);
+  if (!p.grounded && p.y > 16 && p.y < 58 && p.speed > 64 && p.z > 700 && G.lowPassCd <= 0 && G.mission.type !== 'landing') {
+    G.lowPassCd = 14; events.push('low-pass');
+  }
+
   // ground contact: landing evaluator vs crash
   if (!p.grounded && ((p.y <= 2.2 && prevY > 2.2) || p.y <= 0)) {
     p.y = Math.max(0, p.y);

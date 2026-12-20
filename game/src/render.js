@@ -563,21 +563,166 @@ export function drawAircraft(ctx, G, cx = 640, cy = 512, scale = 1) {
   }
 }
 
+
+// Wingman "Pip": a second rescue plane holding formation off your left wing.
+function drawWingman(ctx, G) {
+  if (G.screen !== 'flying' && G.screen !== 'paused') return;
+  const wx = G.plane.x - 165 + Math.sin(G.time * 0.7) * 14;
+  const wy = G.plane.y + 26 + Math.sin(G.time * 1.3) * 7;
+  const wz = G.plane.z + 300;
+  const p = project(G, wx, wy, wz);
+  if (!p) return;
+  const s = Math.max(0.32, Math.min(1.15, p.s * 1.55));
+  // contrails
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3.4 * s; ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(p.x + side * 74 * s, p.y + 12 * s);
+    ctx.quadraticCurveTo(p.x + side * 92 * s, p.y + 62 * s, p.x + side * 118 * s, p.y + 118 * s); ctx.stroke();
+  }
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(((G.plane.bank * 0.45 + Math.sin(G.time) * 4) * Math.PI) / 180); ctx.scale(s, s);
+  for (const side of [-1, 1]) {
+    poly(ctx, [{ x: side * 10, y: -4 }, { x: side * 78, y: 8 }, { x: side * 78, y: 19 }, { x: side * 12, y: 15 }], '#dfe9f2');
+    poly(ctx, [{ x: side * 58, y: 5 }, { x: side * 78, y: 8 }, { x: side * 78, y: 19 }, { x: side * 58, y: 16 }], '#0fb5c9');
+    ctx.fillStyle = side < 0 ? '#ff3b30' : '#2ee66b';
+    ctx.beginPath(); ctx.arc(side * 78, 19, 3.6, 0, 7); ctx.fill();
+  }
+  poly(ctx, [{ x: -15, y: 16 }, { x: -11, y: -30 }, { x: 0, y: -42 }, { x: 11, y: -30 }, { x: 15, y: 16 }, { x: 8, y: 40 }, { x: -8, y: 40 }], '#eef3f6');
+  poly(ctx, [{ x: -7, y: -14 }, { x: -5, y: -32 }, { x: 0, y: -37 }, { x: 5, y: -32 }, { x: 7, y: -14 }], '#0b2c44');
+  poly(ctx, [{ x: -14, y: 8 }, { x: 14, y: 8 }, { x: 14, y: 16 }, { x: -14, y: 16 }], '#0fb5c9');
+  ctx.fillStyle = 'rgba(25,35,50,0.22)';
+  ctx.beginPath(); ctx.ellipse(0, -44, 17, 16, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,40,55,0.7)'; ctx.lineWidth = 3.4;
+  const a = G.time * 44;
+  ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 15, -44 - Math.sin(a) * 14); ctx.lineTo(Math.cos(a) * 15, -44 + Math.sin(a) * 14); ctx.stroke();
+  ctx.restore();
+  ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+  const label = 'PIP · WINGMAN';
+  const tw = ctx.measureText(label).width + 20;
+  ctx.fillStyle = 'rgba(6,26,38,0.78)';
+  ctx.beginPath(); ctx.roundRect(p.x - tw / 2, p.y - 86 * s - 30, tw, 26, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(125,240,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#aef3ff'; ctx.fillText(label, p.x, p.y - 86 * s - 12);
+}
+
+// Thermal columns, golden shortcut rings and the SOS rescue target.
+function drawDepthLayer(ctx, G) {
+  for (const t of G.thermals || []) {
+    const base = project(G, t.x, 0, t.z), top = project(G, t.x, 380, t.z);
+    if (!base || !top || base.dz > 1900) continue;
+    const w = Math.max(6, t.r * base.s);
+    const g = ctx.createLinearGradient(0, top.y, 0, base.y);
+    g.addColorStop(0, 'rgba(174,243,255,0)'); g.addColorStop(1, 'rgba(174,243,255,0.32)');
+    ctx.fillStyle = g; ctx.fillRect(base.x - w / 2, top.y, w, base.y - top.y);
+    ctx.strokeStyle = 'rgba(174,243,255,0.75)'; ctx.lineWidth = Math.max(1.6, 3 * base.s);
+    for (let i = 0; i < 4; i++) {
+      const f = ((G.time * 0.22 + i / 4) % 1);
+      const y = base.y - f * (base.y - top.y);
+      const rw = w * (0.34 + f * 0.3);
+      ctx.globalAlpha = 0.85 - f * 0.55;
+      ctx.beginPath(); ctx.ellipse(base.x + Math.sin(G.time * 2 + i * 2) * rw * 0.24, y, rw, rw * 0.24, 0, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (base.dz < 1100 && top.y + 26 > 232) {
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(6,26,38,0.78)';
+      const tw = ctx.measureText('🌀 THERMAL').width + 20;
+      const lx = Math.max(tw / 2 + 8, Math.min(1280 - tw / 2 - 8, base.x));
+      const ly = Math.max(140, top.y + 26);
+      ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly, tw, 26, 8); ctx.fill();
+      ctx.fillStyle = '#aef3ff'; ctx.fillText('🌀 THERMAL', lx, ly + 18);
+    }
+  }
+  for (const b of G.bonus || []) {
+    if (b.done || b.missed || b.z < G.plane.z - 40) continue;
+    const p = project(G, b.x, b.y, b.z);
+    if (!p) continue;
+    const rad = b.r * p.s;
+    if (rad < 4) continue;
+    const pulse = 1 + Math.sin(G.time * 5) * 0.07;
+    ctx.save(); ctx.translate(p.x, p.y);
+    const g = ctx.createRadialGradient(0, 0, rad * 0.5, 0, 0, rad * 1.8);
+    g.addColorStop(0, 'rgba(255,225,77,0.34)'); g.addColorStop(1, 'rgba(255,225,77,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rad * 1.8, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = Math.max(3, rad * 0.2);
+    ctx.beginPath(); ctx.arc(0, 0, rad * pulse, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ffe14d'; ctx.font = `900 ${Math.max(13, rad * 0.95)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, 1);
+    ctx.restore();
+    if (p.dz < 950) {
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+      const label = '★ SHORTCUT +250';
+      const tw = ctx.measureText(label).width + 20;
+      ctx.fillStyle = 'rgba(38,28,2,0.84)';
+      const lx = Math.max(tw / 2 + 8, Math.min(1280 - tw / 2 - 8, p.x));
+      const ly = Math.max(140, p.y - rad - 38);
+      ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly, tw, 26, 8); ctx.fill();
+      ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ffeeb0'; ctx.fillText(label, lx, ly + 18);
+    }
+  }
+  // stranded rescue target: red flare, smoke column, pulsing SOS ring
+  const r = G.rescue;
+  if (r) {
+    const p = project(G, r.x, 0, r.z);
+    if (p && p.dz < 2100 && p.dz > 30) {
+      const s = p.s;
+      ctx.strokeStyle = `rgba(255,70,50,${0.55 + Math.sin(G.time * 4) * 0.3})`;
+      ctx.lineWidth = Math.max(2, 4 * s);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 52 * s * (1 + Math.sin(G.time * 3) * 0.08), 13 * s, 0, 0, 7); ctx.stroke();
+      // boat / outpost silhouette
+      ctx.fillStyle = '#26313d';
+      ctx.beginPath();
+      ctx.moveTo(p.x - 34 * s, p.y); ctx.lineTo(p.x + 34 * s, p.y); ctx.lineTo(p.x + 22 * s, p.y - 13 * s); ctx.lineTo(p.x - 22 * s, p.y - 13 * s);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f4ead2'; ctx.fillRect(p.x - 11 * s, p.y - 26 * s, 22 * s, 14 * s);
+      // flare smoke rising and drifting
+      for (let i = 0; i < 7; i++) {
+        const f = ((G.time * 0.16 + i / 7) % 1);
+        ctx.fillStyle = `rgba(255,${Math.round(90 + f * 90)},60,${0.75 - f * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.sin(f * 6 + i) * 12 * s + f * 46 * s, p.y - 22 * s - f * 190 * s, (5 + f * 17) * s, 0, 7);
+        ctx.fill();
+      }
+      const glow = ctx.createRadialGradient(p.x, p.y - 20 * s, 1, p.x, p.y - 20 * s, 58 * s);
+      glow.addColorStop(0, 'rgba(255,90,50,0.85)'); glow.addColorStop(1, 'rgba(255,90,50,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y - 20 * s, 58 * s, 0, 7); ctx.fill();
+      if (p.dz < 1300) {
+        ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'center';
+        const label = '🆘 SOS — RESCUE TARGET';
+        const tw = ctx.measureText(label).width + 22;
+        let ly = Math.max(140, p.y - 150 * s - 34);
+        if (ly > 205 && ly < 292 && p.x > 360 && p.x < 920) ly = 292;
+        const lx = Math.max(tw / 2 + 8, Math.min(1280 - tw / 2 - 8, p.x));
+        ctx.fillStyle = 'rgba(60,10,6,0.86)';
+        ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly, tw, 30, 9); ctx.fill();
+        ctx.strokeStyle = '#ff6b57'; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.fillStyle = '#ffd9d2'; ctx.fillText(label, lx, ly + 21);
+      }
+    }
+  }
+}
+
 export function drawScene(ctx, G) {
   const region = REGIONS[G.mission.region];
   ctx.save();
   // gentle camera roll with bank (reduced-motion setting damps it)
   const roll = (G.plane.bank * Math.PI) / 180 * (G.settings.reducedMotion ? 0.04 : 0.13);
+  if (G.shake > 0 && !G.settings.reducedMotion) {
+    ctx.translate((Math.random() - 0.5) * 13 * G.shake, (Math.random() - 0.5) * 10 * G.shake);
+    G.shake = Math.max(0, G.shake - 0.028);
+  }
   ctx.translate(VIEW.W / 2, VIEW.H / 2); ctx.rotate(-roll); ctx.translate(-VIEW.W / 2, -VIEW.H / 2);
   drawSky(ctx, G, region);
   drawTerrain(ctx, G, region);
   drawRoad(ctx, G);
   drawLandmarks(ctx, G, region);
   drawRunway(ctx, G);
+  drawDepthLayer(ctx, G);
   drawObjectives(ctx, G);
   drawPackages(ctx, G);
+  drawWingman(ctx, G);
   ctx.restore();
-  drawAircraft(ctx, G, G.screen === 'debrief' ? 930 : 640, G.screen === 'debrief' ? 430 : 474, G.screen === 'debrief' ? 0.92 : 1.07);
+  drawAircraft(ctx, G, G.screen === 'debrief' ? 930 : 640, G.screen === 'debrief' ? 430 : 466, G.screen === 'debrief' ? 0.92 : 1.16);
   drawJuice(ctx, G);
   drawWeather(ctx, G);
   // storm vignette

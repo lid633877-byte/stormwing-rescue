@@ -84,17 +84,32 @@ export function drawHUD(ctx, G, minimal = false) {
   ctx.fillStyle = '#ffffff'; ctx.font = `900 24px ${FONT}`;
   ctx.fillText(G.combo > 1 ? `SCORE ${G.score} · x${G.combo}` : `SCORE ${G.score}`, 640, 162);
 
+  // rescue loop: REACH -> DELIVER -> EVACUATE, stage lit by mission progress
+  {
+    const stage = G.mission.type === 'drop' ? (G.dropzone.done ? 2 : G.plane.z > G.dropzone.z - 1400 ? 1 : 0)
+      : G.objIndex >= G.objectives.length ? 2 : G.passed > 0 ? 1 : 0;
+    const labels = ['REACH', 'DELIVER', 'EVACUATE'];
+    panel(ctx, 462, 182, 356, 34, 'rgba(10,22,38,0.78)');
+    ctx.font = `900 17px ${FONT}`; ctx.textAlign = 'center';
+    labels.forEach((lab, i) => {
+      const x = 462 + 62 + i * 116;
+      ctx.fillStyle = i < stage ? '#2ee6a8' : i === stage ? '#ffb020' : '#6d8aa3';
+      ctx.fillText(`${i < stage ? '✓ ' : ''}${lab}`, x, 205);
+      if (i < 2) { ctx.fillStyle = '#6d8aa3'; ctx.fillText('▸', x + 58, 205); }
+    });
+  }
+
   // warning banner
   if (G.warning && G.time < G.warningUntil) {
     ctx.fillStyle = 'rgba(160,30,20,0.88)';
-    ctx.beginPath(); ctx.roundRect(440, 186, 400, 54, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(440, 224, 400, 54, 12); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(`⚠ ${G.warning}`, 640, 223);
+    ctx.fillText(`⚠ ${G.warning}`, 640, 261);
   } else if (G.banner && G.time < G.bannerUntil) {
     ctx.fillStyle = 'rgba(12,60,40,0.88)';
-    ctx.beginPath(); ctx.roundRect(390, 186, 500, 54, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(390, 224, 500, 54, 12); ctx.fill();
     ctx.fillStyle = '#d8ffe9'; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(G.banner, 640, 223);
+    ctx.fillText(G.banner, 640, 261);
   }
 
   }
@@ -187,6 +202,8 @@ export function drawTitle(ctx, G) {
       '🛬  Landing: slow below 110 kt, level wings, gentle descent',
       '⛈  Storms build along the route: gusts push you sideways',
       '🏅  Medals for finishing, beating par, and a clean airframe',
+      '★  Golden shortcut rings: small, off-line, +250 if you dare',
+      '🌀  Ride thermals for free altitude · skim low for LOW PASS +150',
       '💰  Earn credits → 9 upgrade levels → unlock 3 aircraft',
     ];
     lines.forEach((l, i) => ctx.fillText(l, 350, 232 + i * 40));
